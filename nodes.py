@@ -134,6 +134,8 @@ class SDCPPMetalModelLoader:
                 "flash_attn": ("BOOLEAN", {"default": True}),
                 "diffusion_flash_attn": ("BOOLEAN", {"default": True}),
                 "enable_mmap": ("BOOLEAN", {"default": True}),
+                "max_vram": ("STRING", {"default": "", "multiline": False}),
+                "run_once": ("BOOLEAN", {"default": False}),
                 "n_threads": ("INT", {"default": 4, "min": 1, "max": 64}),
                 "lib_path": ("STRING", {"default": DEFAULT_LIB_PATH, "multiline": False}),
             },
@@ -158,6 +160,8 @@ class SDCPPMetalModelLoader:
         flash_attn: bool = True,
         diffusion_flash_attn: bool = True,
         enable_mmap: bool = True,
+        max_vram: str = "",
+        run_once: bool = False,
         n_threads: int = 4,
         lib_path: str = DEFAULT_LIB_PATH,
     ):
@@ -176,6 +180,7 @@ class SDCPPMetalModelLoader:
         clip_l_path = _resolve_comfy_path(clip_l_name, "", ("text_encoders", "clip"))
         clip_g_path = _resolve_comfy_path(clip_g_name, "", ("text_encoders", "clip"))
         t5xxl_path = _resolve_comfy_path(t5xxl_name, "", ("text_encoders", "clip"))
+        max_vram = max_vram.strip() if max_vram else ""
         lib_path = os.path.expanduser(lib_path.strip()) or DEFAULT_LIB_PATH
 
         cache_key = (
@@ -192,6 +197,8 @@ class SDCPPMetalModelLoader:
             flash_attn,
             diffusion_flash_attn,
             enable_mmap,
+            max_vram,
+            run_once,
             n_threads,
         )
 
@@ -215,6 +222,8 @@ class SDCPPMetalModelLoader:
             "flash_attn": flash_attn,
             "diffusion_flash_attn": diffusion_flash_attn,
             "enable_mmap": enable_mmap,
+            "max_vram": max_vram,
+            "run_once": run_once,
             "n_threads": int(n_threads),
         }
         if is_standalone_diffusion:
