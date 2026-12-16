@@ -1,5 +1,8 @@
+import gc
 import os
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+import torch
 
 try:
     import folder_paths  # Provided by ComfyUI runtime
@@ -134,8 +137,8 @@ class SDCPPMetalModelLoader:
                 "flash_attn": ("BOOLEAN", {"default": True}),
                 "diffusion_flash_attn": ("BOOLEAN", {"default": True}),
                 "enable_mmap": ("BOOLEAN", {"default": True}),
-                "max_vram": ("STRING", {"default": "", "multiline": False}),
-                "run_once": ("BOOLEAN", {"default": False}),
+                "max_vram": ("STRING", {"default": "6144", "multiline": False}),
+                "run_once": ("BOOLEAN", {"default": True}),
                 "n_threads": ("INT", {"default": 4, "min": 1, "max": 64}),
                 "lib_path": ("STRING", {"default": DEFAULT_LIB_PATH, "multiline": False}),
             },
@@ -160,8 +163,8 @@ class SDCPPMetalModelLoader:
         flash_attn: bool = True,
         diffusion_flash_attn: bool = True,
         enable_mmap: bool = True,
-        max_vram: str = "",
-        run_once: bool = False,
+        max_vram: str = "6144",
+        run_once: bool = True,
         n_threads: int = 4,
         lib_path: str = DEFAULT_LIB_PATH,
     ):
@@ -205,6 +208,14 @@ class SDCPPMetalModelLoader:
         if cache_key in _CONTEXT_CACHE:
             cached = _CONTEXT_CACHE[cache_key]
             return ({**cached, "loras": []},)
+
+        # Free any previously cached Metal contexts and PyTorch MPS cache to avoid OOM on 16GB Macs
+        for old_handle in list(_CONTEXT_CACHE.values()):
+            old_handle["lib"].free_context(old_handle["ctx"])
+        _CONTEXT_CACHE.clear()
+        gc.collect()
+        if hasattr(torch, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
 
         pbar = ProgressBar(3) if ProgressBar is not None else None
         if pbar is not None:
@@ -385,6 +396,10 @@ class SDCPPMetalImageGenerate:
             "batch_count": int(batch_count),
             "strength": float(strength),
         }
+
+        gc.collect()
+        if hasattr(torch, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
 
         total_steps = max(1, int(steps))
         pbar = ProgressBar(total_steps) if ProgressBar is not None else None
