@@ -6,6 +6,11 @@ try:
 except ImportError:
     folder_paths = None
 
+try:
+    from comfy.utils import ProgressBar
+except ImportError:
+    ProgressBar = None
+
 from .sdcpp_metal_api import DEFAULT_LIB_PATH, get_library
 
 # Global context cache so models stay resident in Metal unified memory across runs
@@ -191,7 +196,12 @@ class SDCPPMetalModelLoader:
         )
 
         if cache_key in _CONTEXT_CACHE:
-            return (_CONTEXT_CACHE[cache_key],)
+            cached = _CONTEXT_CACHE[cache_key]
+            return ({**cached, "loras": []},)
+
+        pbar = ProgressBar(3) if ProgressBar is not None else None
+        if pbar is not None:
+            pbar.update_absolute(1, 3)
 
         lib = get_library(lib_path)
         options = {
@@ -212,10 +222,60 @@ class SDCPPMetalModelLoader:
         else:
             options["model_path"] = model_path
 
+        if pbar is not None:
+            pbar.update_absolute(2, 3)
+
         ctx = lib.create_context(options)
-        handle = {"ctx": ctx, "lib": lib, "cache_key": cache_key}
+        handle = {"ctx": ctx, "lib": lib, "cache_key": cache_key, "loras": []}
         _CONTEXT_CACHE[cache_key] = handle
-        return (handle,)
+
+        if pbar is not None:
+            pbar.update_absolute(3, 3)
+        return ({**handle, "loras": []},)
+
+
+class SDCPPMetalLoRALoader:
+    """Attaches a LoRA from ComfyUI models/loras (or custom path) to an SDCPP_MODEL handle."""
+
+    CATEGORY = "SD.cpp Metal"
+    FUNCTION = "load_lora"
+    RETURN_TYPES = ("SDCPP_MODEL",)
+    RETURN_NAMES = ("sdcpp_model",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        loras = _get_comfy_filenames(("loras",))
+        return {
+            "required": {
+                "sdcpp_model": ("SDCPP_MODEL",),
+                "lora_name": (loras, {"default": NONE_CHOICE}),
+                "strength": ("FLOAT", {"default": 1.0, "min": -5.0, "max": 5.0, "step": 0.05}),
+            },
+            "optional": {
+                "is_high_noise": ("BOOLEAN", {"default": False}),
+                "custom_lora_path": ("STRING", {"default": "", "multiline": False}),
+            },
+        }
+
+    def load_lora(
+        self,
+        sdcpp_model: Dict[str, Any],
+        lora_name: str = NONE_CHOICE,
+        strength: float = 1.0,
+        is_high_noise: bool = False,
+        custom_lora_path: str = "",
+    ):
+        lora_path = _resolve_comfy_path(lora_name, custom_lora_path, ("loras",))
+        existing_loras = list(sdcpp_model.get("loras", []))
+        if lora_path and strength != 0.0:
+            existing_loras.append(
+                {
+                    "path": lora_path,
+                    "multiplier": float(strength),
+                    "is_high_noise": bool(is_high_noise),
+                }
+            )
+        return ({**sdcpp_model, "loras": existing_loras},)
 
 
 class SDCPPMetalImageGenerate:
@@ -317,11 +377,20 @@ class SDCPPMetalImageGenerate:
             "strength": float(strength),
         }
 
+        total_steps = max(1, int(steps))
+        pbar = ProgressBar(total_steps) if ProgressBar is not None else None
+
+        def on_progress(step: int, total: int, _elapsed: float) -> None:
+            if pbar is not None:
+                pbar.update_absolute(step, total if total > 0 else total_steps)
+
         image_tensor = lib.generate_image(
             ctx=ctx,
             options=options,
             init_image=init_image,
             ref_image=ref_image,
+            loras=sdcpp_model.get("loras", []),
+            progress_callback=on_progress if pbar is not None else None,
         )
         return (image_tensor,)
 
@@ -352,12 +421,14 @@ class SDCPPMetalUnload:
 
 NODE_CLASS_MAPPINGS = {
     "SDCPPMetalModelLoader": SDCPPMetalModelLoader,
+    "SDCPPMetalLoRALoader": SDCPPMetalLoRALoader,
     "SDCPPMetalImageGenerate": SDCPPMetalImageGenerate,
     "SDCPPMetalUnload": SDCPPMetalUnload,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "SDCPPMetalModelLoader": "SD.cpp Metal Model Loader (MOSS / Flux / SD)",
+    "SDCPPMetalLoRALoader": "SD.cpp Metal LoRA Loader",
     "SDCPPMetalImageGenerate": "SD.cpp Metal Image Generate",
     "SDCPPMetalUnload": "SD.cpp Metal Unload Models",
 }

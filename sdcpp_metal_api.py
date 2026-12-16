@@ -16,6 +16,19 @@ SD_TENSOR_TYPE_UINT8 = 1
 SD_TENSOR_TYPE_FLOAT32 = 4  # fallback check if needed
 
 
+class SDLora(ctypes.Structure):
+    """Matches sd_lora_t (16 bytes on arm64): bool is_high_noise, float multiplier, const char* path."""
+
+    _fields_ = [
+        ("is_high_noise", ctypes.c_bool),
+        ("multiplier", ctypes.c_float),
+        ("path", ctypes.c_char_p),
+    ]
+
+
+PROGRESS_CB = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_void_p)
+
+
 class SDCPPError(RuntimeError):
     """Raised when libstable-diffusion.dylib reports an error."""
 
@@ -91,12 +104,23 @@ class SDCPPLibrary:
         ]
         lib.sd_opt_set_tensors.restype = ctypes.c_int
 
+        lib.sd_opt_set_loras.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_char_p,
+            ctypes.POINTER(SDLora),
+            ctypes.c_size_t,
+        ]
+        lib.sd_opt_set_loras.restype = ctypes.c_int
+
         # Context & Generation API
         lib.sd_ctx_create.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
         lib.sd_ctx_create.restype = ctypes.c_int
 
         lib.sd_ctx_free.argtypes = [ctypes.c_void_p]
         lib.sd_ctx_free.restype = None
+
+        lib.sd_ctx_set_progress_callback.argtypes = [ctypes.c_void_p, PROGRESS_CB, ctypes.c_void_p]
+        lib.sd_ctx_set_progress_callback.restype = ctypes.c_int
 
         lib.sd_generate_image.argtypes = [
             ctypes.c_void_p,
@@ -243,6 +267,8 @@ class SDCPPLibrary:
         options: dict,
         init_image: Optional[torch.Tensor] = None,
         ref_image: Optional[torch.Tensor] = None,
+        loras: Optional[List[dict]] = None,
+        progress_callback=None,
     ) -> torch.Tensor:
         with self._lock:
             gen_opt = self.lib.sd_img_gen_opt_create()
@@ -251,6 +277,8 @@ class SDCPPLibrary:
 
             created_tensors: List[int] = []
             keep_alive_buffers: List[np.ndarray] = []
+            keep_alive_bytes: List[bytes] = []
+            c_progress_cb = None
             try:
                 for key, val in options.items():
                     if val is None:
@@ -267,6 +295,24 @@ class SDCPPLibrary:
                             self.lib.sd_opt_set_string(gen_opt, k_bytes, val.encode("utf-8")),
                             key,
                         )
+
+                if loras:
+                    lora_items = []
+                    for item in loras:
+                        p_bytes = item["path"].encode("utf-8")
+                        keep_alive_bytes.append(p_bytes)
+                        lora_items.append(
+                            SDLora(
+                                bool(item.get("is_high_noise", False)),
+                                float(item.get("multiplier", 1.0)),
+                                p_bytes,
+                            )
+                        )
+                    lora_arr = (SDLora * len(lora_items))(*lora_items)
+                    self._check_rc(
+                        self.lib.sd_opt_set_loras(gen_opt, b"loras", lora_arr, len(lora_items)),
+                        "loras",
+                    )
 
                 if init_image is not None:
                     t_ptr, buf = self._comfy_image_to_sd_tensor(init_image)
@@ -287,6 +333,16 @@ class SDCPPLibrary:
                         self.lib.sd_opt_set_tensors(gen_opt, b"ref_images", c_refs, len(ref_ptrs)),
                         "ref_images",
                     )
+
+                if progress_callback is not None:
+                    def _on_progress(step: int, steps: int, elapsed: float, _data: ctypes.c_void_p) -> None:
+                        try:
+                            progress_callback(step, steps, elapsed)
+                        except Exception:
+                            pass
+
+                    c_progress_cb = PROGRESS_CB(_on_progress)
+                    self.lib.sd_ctx_set_progress_callback(ctx, c_progress_cb, None)
 
                 self._last_log_error = ""
                 res_ptr = ctypes.c_void_p()
@@ -309,6 +365,8 @@ class SDCPPLibrary:
                 finally:
                     self.lib.sd_result_free(res)
             finally:
+                if c_progress_cb is not None:
+                    self.lib.sd_ctx_set_progress_callback(ctx, PROGRESS_CB(), None)
                 for t_ptr in created_tensors:
                     self.lib.sd_tensor_free(t_ptr)
                 self.lib.sd_opt_free(gen_opt)

@@ -54,8 +54,15 @@ Automatically detects local models inside ComfyUI's `models/` directories via `f
   - `enable_mmap`: Memory-map weights (`True` recommended).
   - `n_threads`: CPU threads for auxiliary/prompt work.
 
+### `SD.cpp Metal LoRA Loader`
+Attaches a LoRA from ComfyUI's `models/loras` directory (or `custom_lora_path`) to the `SDCPP_MODEL` handle. You can chain multiple LoRA nodes before `SD.cpp Metal Image Generate`.
+
+- **`lora_name`**: Dropdown populated from `models/loras`.
+- **`strength`**: LoRA multiplier (default `1.0`).
+- **`is_high_noise`**: For models with separate high-noise LoRA stages (default `False`).
+
 ### `SD.cpp Metal Image Generate`
-Runs image generation on Metal and outputs a standard ComfyUI `IMAGE` tensor.
+Runs image generation on Metal with live ComfyUI progress bar updates (`sd_ctx_set_progress_callback`) and outputs a standard ComfyUI `IMAGE` tensor.
 
 - Connect `sdcpp_model` from the loader node.
 - Set `prompt`, `negative_prompt`, `width`, `height`, `steps`, `cfg_scale`, `distilled_guidance`, `flow_shift`, `sampler`, `scheduler`, `seed`, and `batch_count`.
