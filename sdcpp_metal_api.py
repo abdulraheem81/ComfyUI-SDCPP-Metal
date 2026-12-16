@@ -38,6 +38,23 @@ class SDCPPLibrary:
         lib.sd_get_last_error.argtypes = []
         lib.sd_get_last_error.restype = ctypes.c_char_p
 
+        self._last_log_error = ""
+        LOG_CB = ctypes.CFUNCTYPE(None, ctypes.c_int, ctypes.c_char_p, ctypes.c_void_p)
+
+        def _on_log(level: int, text: bytes, _data: ctypes.c_void_p) -> None:
+            if not text:
+                return
+            msg = text.decode("utf-8", errors="replace").rstrip()
+            if level >= 3:
+                self._last_log_error = msg
+            if level >= 2:
+                print(f"[sd.cpp] {msg}")
+
+        self._log_cb = LOG_CB(_on_log)
+        lib.sd_set_log_callback.argtypes = [LOG_CB, ctypes.c_void_p]
+        lib.sd_set_log_callback.restype = None
+        lib.sd_set_log_callback(self._log_cb, None)
+
         lib.sd_get_system_info.argtypes = []
         lib.sd_get_system_info.restype = ctypes.c_char_p
 
@@ -128,7 +145,10 @@ class SDCPPLibrary:
 
     def last_error(self) -> str:
         err = self.lib.sd_get_last_error()
-        return err.decode("utf-8", errors="replace") if err else "Unknown error"
+        msg = err.decode("utf-8", errors="replace") if err else "Unknown error"
+        if self._last_log_error and self._last_log_error not in msg:
+            return f"{msg} | {self._last_log_error}"
+        return msg
 
     def _check_rc(self, rc: int, key: str) -> None:
         if rc != 0:
@@ -268,6 +288,7 @@ class SDCPPLibrary:
                         "ref_images",
                     )
 
+                self._last_log_error = ""
                 res_ptr = ctypes.c_void_p()
                 rc = self.lib.sd_generate_image(ctx, gen_opt, ctypes.byref(res_ptr))
                 if rc != 0 or not res_ptr.value:
