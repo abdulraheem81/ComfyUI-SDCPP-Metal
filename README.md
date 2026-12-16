@@ -38,18 +38,17 @@ Models stay loaded in Apple Silicon unified memory across runs, and you can pass
 ## 3. Nodes Overview
 
 ### `SD.cpp Metal Model Loader (MOSS / Flux / SD)`
-Loads a model into Metal unified memory and returns an `SDCPP_MODEL` handle (cached in memory across runs).
+Automatically detects local models inside ComfyUI's `models/` directories via `folder_paths` and returns an `SDCPP_MODEL` handle (cached in Metal unified memory across runs):
 
-- **`model_path`**: Path to your `.gguf`, `.safetensors`, or `.ckpt` model file.
+- **`diffusion_model`**: Dropdown populated from `models/diffusion_models`, `models/unet`, and `models/checkpoints`.
 - **`is_standalone_diffusion`**:
   - `True` for standalone DiT models (**MOSS-Image**, **Flux**, **SD3.5**, etc.) — sets `diffusion_model_path`.
   - `False` for all-in-one checkpoints (**SD1.5**, **SDXL**) — sets `model_path`.
-- **Optional auxiliary paths**:
-  - `vae_path`: External VAE file.
-  - `llm_path`: LLM text encoder (e.g., Qwen3.5 for MOSS-Image).
-  - `llm_vision_path`: Vision projector/encoder for reference image conditioning (MOSS-Image HQ Edit).
-  - `tokenizer_path`: Path to `tokenizer.json` (required by MOSS-Image).
-  - `clip_l_path`, `clip_g_path`, `t5xxl_path`: Standard text encoders for Flux / SD3.
+- **Detected ComfyUI model dropdowns**:
+  - `vae_name`: Populated from `models/vae`.
+  - `llm_name`, `llm_vision_name`, `clip_l_name`, `clip_g_name`, `t5xxl_name`: Populated from `models/text_encoders` and `models/clip`.
+  - `tokenizer_name`: Scans `models/text_encoders` and `models/clip` for `*.json` tokenizer files (e.g. Qwen3.5 `tokenizer.json` for MOSS-Image).
+- **Custom path overrides**: `custom_model_path`, `custom_vae_path`, `custom_llm_path`, `custom_llm_vision_path`, `custom_tokenizer_path` (optional strings if any file is stored outside ComfyUI's `models/` folder).
 - **Performance options**:
   - `flash_attn` / `diffusion_flash_attn`: Enable flash attention (`True` recommended).
   - `enable_mmap`: Memory-map weights (`True` recommended).

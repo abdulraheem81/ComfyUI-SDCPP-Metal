@@ -1,10 +1,96 @@
 import os
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+try:
+    import folder_paths  # Provided by ComfyUI runtime
+except ImportError:
+    folder_paths = None
 
 from .sdcpp_metal_api import DEFAULT_LIB_PATH, get_library
 
 # Global context cache so models stay resident in Metal unified memory across runs
 _CONTEXT_CACHE: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
+
+NONE_CHOICE = "None"
+
+
+def _get_comfy_filenames(folder_names: Iterable[str]) -> List[str]:
+    """Collect unique filenames from ComfyUI model folders."""
+    if folder_paths is None:
+        return [NONE_CHOICE]
+    seen = set()
+    items: List[str] = []
+    for folder in folder_names:
+        try:
+            names = folder_paths.get_filename_list(folder)
+        except Exception:
+            names = []
+        for name in names:
+            if name not in seen:
+                seen.add(name)
+                items.append(name)
+    return [NONE_CHOICE] + items
+
+
+def _get_comfy_tokenizers() -> List[str]:
+    """Scan ComfyUI text_encoders/clip folders for *.json tokenizer files."""
+    if folder_paths is None:
+        return [NONE_CHOICE]
+    seen = set()
+    items: List[str] = []
+    for folder in ("text_encoders", "clip"):
+        try:
+            dirs = folder_paths.get_folder_paths(folder)
+        except Exception:
+            dirs = []
+        for base_dir in dirs:
+            if not os.path.isdir(base_dir):
+                continue
+            for root, _, files in os.walk(base_dir):
+                for fname in sorted(files):
+                    if fname.lower().endswith(".json"):
+                        rel = os.path.relpath(os.path.join(root, fname), base_dir)
+                        if rel not in seen:
+                            seen.add(rel)
+                            items.append(rel)
+    return [NONE_CHOICE] + items
+
+
+def _resolve_comfy_path(
+    choice: str,
+    custom_path: str,
+    folder_names: Iterable[str],
+    is_tokenizer: bool = False,
+) -> str:
+    """Resolve either an explicit custom path or a ComfyUI dropdown selection to an absolute path."""
+    custom_path = os.path.expanduser(custom_path.strip()) if custom_path else ""
+    if custom_path:
+        if not os.path.exists(custom_path):
+            raise FileNotFoundError(f"Custom model/file path not found: {custom_path}")
+        return custom_path
+
+    if not choice or choice == NONE_CHOICE:
+        return ""
+
+    if folder_paths is not None:
+        for folder in folder_names:
+            try:
+                full = folder_paths.get_full_path(folder, choice)
+            except Exception:
+                full = None
+            if full and os.path.exists(full):
+                return full
+            if is_tokenizer:
+                try:
+                    dirs = folder_paths.get_folder_paths(folder)
+                except Exception:
+                    dirs = []
+                for base_dir in dirs:
+                    candidate = os.path.join(base_dir, choice)
+                    if os.path.exists(candidate):
+                        return candidate
+
+    raise FileNotFoundError(f"Selected file '{choice}' not found in ComfyUI folders: {list(folder_names)}")
 
 
 class SDCPPMetalModelLoader:
@@ -17,19 +103,29 @@ class SDCPPMetalModelLoader:
 
     @classmethod
     def INPUT_TYPES(cls):
+        diffusion_models = _get_comfy_filenames(("diffusion_models", "unet", "checkpoints"))
+        vaes = _get_comfy_filenames(("vae",))
+        text_encoders = _get_comfy_filenames(("text_encoders", "clip"))
+        tokenizers = _get_comfy_tokenizers()
+
         return {
             "required": {
-                "model_path": ("STRING", {"default": "", "multiline": False}),
+                "diffusion_model": (diffusion_models, {"default": NONE_CHOICE}),
                 "is_standalone_diffusion": ("BOOLEAN", {"default": True}),
             },
             "optional": {
-                "vae_path": ("STRING", {"default": "", "multiline": False}),
-                "llm_path": ("STRING", {"default": "", "multiline": False}),
-                "llm_vision_path": ("STRING", {"default": "", "multiline": False}),
-                "tokenizer_path": ("STRING", {"default": "", "multiline": False}),
-                "clip_l_path": ("STRING", {"default": "", "multiline": False}),
-                "clip_g_path": ("STRING", {"default": "", "multiline": False}),
-                "t5xxl_path": ("STRING", {"default": "", "multiline": False}),
+                "vae_name": (vaes, {"default": NONE_CHOICE}),
+                "llm_name": (text_encoders, {"default": NONE_CHOICE}),
+                "llm_vision_name": (text_encoders, {"default": NONE_CHOICE}),
+                "tokenizer_name": (tokenizers, {"default": NONE_CHOICE}),
+                "clip_l_name": (text_encoders, {"default": NONE_CHOICE}),
+                "clip_g_name": (text_encoders, {"default": NONE_CHOICE}),
+                "t5xxl_name": (text_encoders, {"default": NONE_CHOICE}),
+                "custom_model_path": ("STRING", {"default": "", "multiline": False}),
+                "custom_vae_path": ("STRING", {"default": "", "multiline": False}),
+                "custom_llm_path": ("STRING", {"default": "", "multiline": False}),
+                "custom_llm_vision_path": ("STRING", {"default": "", "multiline": False}),
+                "custom_tokenizer_path": ("STRING", {"default": "", "multiline": False}),
                 "flash_attn": ("BOOLEAN", {"default": True}),
                 "diffusion_flash_attn": ("BOOLEAN", {"default": True}),
                 "enable_mmap": ("BOOLEAN", {"default": True}),
@@ -40,40 +136,41 @@ class SDCPPMetalModelLoader:
 
     def load_model(
         self,
-        model_path: str,
+        diffusion_model: str = NONE_CHOICE,
         is_standalone_diffusion: bool = True,
-        vae_path: str = "",
-        llm_path: str = "",
-        llm_vision_path: str = "",
-        tokenizer_path: str = "",
-        clip_l_path: str = "",
-        clip_g_path: str = "",
-        t5xxl_path: str = "",
+        vae_name: str = NONE_CHOICE,
+        llm_name: str = NONE_CHOICE,
+        llm_vision_name: str = NONE_CHOICE,
+        tokenizer_name: str = NONE_CHOICE,
+        clip_l_name: str = NONE_CHOICE,
+        clip_g_name: str = NONE_CHOICE,
+        t5xxl_name: str = NONE_CHOICE,
+        custom_model_path: str = "",
+        custom_vae_path: str = "",
+        custom_llm_path: str = "",
+        custom_llm_vision_path: str = "",
+        custom_tokenizer_path: str = "",
         flash_attn: bool = True,
         diffusion_flash_attn: bool = True,
         enable_mmap: bool = True,
         n_threads: int = 4,
         lib_path: str = DEFAULT_LIB_PATH,
     ):
-        model_path = os.path.expanduser(model_path.strip())
+        model_path = _resolve_comfy_path(
+            diffusion_model, custom_model_path, ("diffusion_models", "unet", "checkpoints")
+        )
         if not model_path:
-            raise ValueError("model_path is required.")
-        if not os.path.exists(model_path):
-            raise FileNotFoundError(f"Model file not found: {model_path}")
+            raise ValueError("Select a diffusion_model from ComfyUI models/ or provide custom_model_path.")
 
-        def norm_opt_path(p: str) -> str:
-            p = os.path.expanduser(p.strip())
-            if p and not os.path.exists(p):
-                raise FileNotFoundError(f"Auxiliary model/tokenizer file not found: {p}")
-            return p
-
-        vae_path = norm_opt_path(vae_path)
-        llm_path = norm_opt_path(llm_path)
-        llm_vision_path = norm_opt_path(llm_vision_path)
-        tokenizer_path = norm_opt_path(tokenizer_path)
-        clip_l_path = norm_opt_path(clip_l_path)
-        clip_g_path = norm_opt_path(clip_g_path)
-        t5xxl_path = norm_opt_path(t5xxl_path)
+        vae_path = _resolve_comfy_path(vae_name, custom_vae_path, ("vae",))
+        llm_path = _resolve_comfy_path(llm_name, custom_llm_path, ("text_encoders", "clip"))
+        llm_vision_path = _resolve_comfy_path(llm_vision_name, custom_llm_vision_path, ("text_encoders", "clip"))
+        tokenizer_path = _resolve_comfy_path(
+            tokenizer_name, custom_tokenizer_path, ("text_encoders", "clip"), is_tokenizer=True
+        )
+        clip_l_path = _resolve_comfy_path(clip_l_name, "", ("text_encoders", "clip"))
+        clip_g_path = _resolve_comfy_path(clip_g_name, "", ("text_encoders", "clip"))
+        t5xxl_path = _resolve_comfy_path(t5xxl_name, "", ("text_encoders", "clip"))
         lib_path = os.path.expanduser(lib_path.strip()) or DEFAULT_LIB_PATH
 
         cache_key = (
