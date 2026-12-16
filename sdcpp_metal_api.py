@@ -335,14 +335,7 @@ class SDCPPLibrary:
                     )
 
                 if progress_callback is not None:
-                    def _on_progress(step: int, steps: int, elapsed: float, _data: ctypes.c_void_p) -> None:
-                        try:
-                            progress_callback(step, steps, elapsed)
-                        except Exception:
-                            pass
-
-                    c_progress_cb = PROGRESS_CB(_on_progress)
-                    self.lib.sd_ctx_set_progress_callback(ctx, c_progress_cb, None)
+                    progress_callback(0, 1, 0.0)
 
                 self._last_log_error = ""
                 res_ptr = ctypes.c_void_p()
@@ -350,6 +343,9 @@ class SDCPPLibrary:
                 if rc != 0 or not res_ptr.value:
                     raise SDCPPError(f"sd_generate_image failed: {self.last_error()}")
                 res = res_ptr.value
+
+                if progress_callback is not None:
+                    progress_callback(1, 1, 0.0)
 
                 try:
                     count = self.lib.sd_result_get_image_count(res)
@@ -365,8 +361,6 @@ class SDCPPLibrary:
                 finally:
                     self.lib.sd_result_free(res)
             finally:
-                if c_progress_cb is not None:
-                    self.lib.sd_ctx_set_progress_callback(ctx, PROGRESS_CB(), None)
                 for t_ptr in created_tensors:
                     self.lib.sd_tensor_free(t_ptr)
                 self.lib.sd_opt_free(gen_opt)
