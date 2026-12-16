@@ -75,14 +75,18 @@ class SDCPPLibrary:
         lib.sd_opt_set_tensors.restype = ctypes.c_int
 
         # Context & Generation API
-        lib.sd_ctx_create.argtypes = [ctypes.c_void_p]
-        lib.sd_ctx_create.restype = ctypes.c_void_p
+        lib.sd_ctx_create.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        lib.sd_ctx_create.restype = ctypes.c_int
 
         lib.sd_ctx_free.argtypes = [ctypes.c_void_p]
         lib.sd_ctx_free.restype = None
 
-        lib.sd_generate_image.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-        lib.sd_generate_image.restype = ctypes.c_void_p
+        lib.sd_generate_image.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        lib.sd_generate_image.restype = ctypes.c_int
 
         # Result API
         lib.sd_result_free.argtypes = [ctypes.c_void_p]
@@ -151,10 +155,11 @@ class SDCPPLibrary:
                             self.lib.sd_opt_set_string(ctx_opt, k_bytes, val.encode("utf-8")),
                             key,
                         )
-                ctx = self.lib.sd_ctx_create(ctx_opt)
-                if not ctx:
+                ctx_ptr = ctypes.c_void_p()
+                rc = self.lib.sd_ctx_create(ctx_opt, ctypes.byref(ctx_ptr))
+                if rc != 0 or not ctx_ptr.value:
                     raise SDCPPError(f"sd_ctx_create failed: {self.last_error()}")
-                return ctx
+                return ctx_ptr.value
             finally:
                 self.lib.sd_opt_free(ctx_opt)
 
@@ -263,9 +268,11 @@ class SDCPPLibrary:
                         "ref_images",
                     )
 
-                res = self.lib.sd_generate_image(ctx, gen_opt)
-                if not res:
+                res_ptr = ctypes.c_void_p()
+                rc = self.lib.sd_generate_image(ctx, gen_opt, ctypes.byref(res_ptr))
+                if rc != 0 or not res_ptr.value:
                     raise SDCPPError(f"sd_generate_image failed: {self.last_error()}")
+                res = res_ptr.value
 
                 try:
                     count = self.lib.sd_result_get_image_count(res)
