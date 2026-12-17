@@ -1,0 +1,311 @@
+{
+  "id": "3ff99d41-918f-4f47-a752-52bcacb25892",
+  "revision": 0,
+  "last_node_id": 24,
+  "last_link_id": 18,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "SDCPPMetalImageGenerate",
+      "pos": [
+        1622.5594842240653,
+        345.8113611695267
+      ],
+      "size": [
+        400,
+        806
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SDCPPMetalImageGenerate"
+      },
+      "inputs": [
+        {
+          "name": "sdcpp_model",
+          "type": "SDCPP_MODEL",
+          "link": 18
+        },
+        {
+          "name": "init_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "ref_image_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "ref_image_3",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "widgets_values": [
+        "Vibrant full-color 3D animated movie style children's illustration, Pixar-like rendering, soft cinematic lighting. Lower half: Leo, a cute 7-year-old boy with short slightly wavy brown hair, big round eyes, big friendly smile, blue t-shirt with a small yellow star on the chest, tan cargo shorts, red rounded sneakers and a small orange backpack, standing proudly on a grassy hill; beside his shoulder floats Lumi, a tiny round fluffy white-lavender puffball with no ears, huge sparkling purple eyes, two small feathery wings and a golden star mark on its forehead. Behind them a magnificent pink and blue fairytale castle, a rainbow, a cute orange baby dragon and small smiling cloud creatures. Upper half: empty lavender twilight sky with soft clouds and small glowing golden stars only. Absolutely no text, no title, no letters, no words, no logo, no signature.",
+        "",
+        768,
+        1024,
+        4,
+        1,
+        1,
+        0,
+        "euler",
+        "simple",
+        284087248402878,
+        "randomize",
+        1,
+        1,
+        "proj",
+        true,
+        -1
+      ],
+      "widgets_values_named": {
+        "prompt": "Vibrant full-color 3D animated movie style children's illustration, Pixar-like rendering, soft cinematic lighting. Lower half: Leo, a cute 7-year-old boy with short slightly wavy brown hair, big round eyes, big friendly smile, blue t-shirt with a small yellow star on the chest, tan cargo shorts, red rounded sneakers and a small orange backpack, standing proudly on a grassy hill; beside his shoulder floats Lumi, a tiny round fluffy white-lavender puffball with no ears, huge sparkling purple eyes, two small feathery wings and a golden star mark on its forehead. Behind them a magnificent pink and blue fairytale castle, a rainbow, a cute orange baby dragon and small smiling cloud creatures. Upper half: empty lavender twilight sky with soft clouds and small glowing golden stars only. Absolutely no text, no title, no letters, no words, no logo, no signature.",
+        "negative_prompt": "",
+        "width": 768,
+        "height": 1024,
+        "steps": 4,
+        "cfg_scale": 1,
+        "distilled_guidance": 1,
+        "flow_shift": 0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "seed": 284087248402878,
+        "control_after_generate": "randomize",
+        "batch_count": 1,
+        "strength": 1,
+        "preview_method": "proj",
+        "vae_tiling": true,
+        "clip_skip": -1
+      }
+    },
+    {
+      "id": 3,
+      "type": "SDCPPMetalModelLoader",
+      "pos": [
+        987.2751454519517,
+        -35.26889494827424
+      ],
+      "size": [
+        411.5162109375,
+        610
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SDCPPMetalModelLoader"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "sdcpp_model",
+          "type": "SDCPP_MODEL",
+          "links": [
+            17
+          ]
+        }
+      ],
+      "widgets_values": [
+        "moss_image_sft_int8_convrot.safetensors",
+        true,
+        "flux2-vae.safetensors",
+        "None",
+        "None",
+        "tokenizer.json",
+        "None",
+        "None",
+        "None",
+        "",
+        "",
+        "/Users/osx/ComfyUI-Shared/models/text_encoders/Qwen3.5-9B-Q4_K_M.gguf",
+        "/Users/osx/ComfyUI-Shared/models/text_encoders/mmproj-BF16.gguf",
+        "",
+        true,
+        true,
+        true,
+        "4096",
+        true,
+        "auto",
+        4,
+        "/Users/osx/Downloads/sd-master-25168e5-bin-Darwin-macOS-26.7.3-arm64/libstable-diffusion.dylib",
+        "",
+        "None"
+      ],
+      "widgets_values_named": {
+        "diffusion_model": "moss_image_sft_int8_convrot.safetensors",
+        "is_standalone_diffusion": true,
+        "vae_name": "flux2-vae.safetensors",
+        "llm_name": "None",
+        "llm_vision_name": "None",
+        "tokenizer_name": "tokenizer.json",
+        "clip_l_name": "None",
+        "clip_g_name": "None",
+        "t5xxl_name": "None",
+        "custom_model_path": "",
+        "custom_vae_path": "",
+        "custom_llm_path": "/Users/osx/ComfyUI-Shared/models/text_encoders/Qwen3.5-9B-Q4_K_M.gguf",
+        "custom_llm_vision_path": "/Users/osx/ComfyUI-Shared/models/text_encoders/mmproj-BF16.gguf",
+        "custom_tokenizer_path": "",
+        "flash_attn": true,
+        "diffusion_flash_attn": true,
+        "enable_mmap": true,
+        "max_vram": "4096",
+        "run_once": true,
+        "lora_apply_mode": "auto",
+        "n_threads": 4,
+        "lib_path": "/Users/osx/Downloads/sd-master-25168e5-bin-Darwin-macOS-26.7.3-arm64/libstable-diffusion.dylib",
+        "max_ram": "",
+        "taesd_name": "None"
+      }
+    },
+    {
+      "id": 6,
+      "type": "SaveImage",
+      "pos": [
+        2093.8905992163163,
+        377.3935720682874
+      ],
+      "size": [
+        270,
+        270
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": [
+        "ComfyUI"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "ComfyUI"
+      }
+    },
+    {
+      "id": 24,
+      "type": "SDCPPMetalLoRALoader",
+      "pos": [
+        1398.7913563894517,
+        112.95786668321283
+      ],
+      "size": [
+        277.3609375,
+        130
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SDCPPMetalLoRALoader"
+      },
+      "inputs": [
+        {
+          "name": "sdcpp_model",
+          "type": "SDCPP_MODEL",
+          "link": 17
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sdcpp_model",
+          "type": "SDCPP_MODEL",
+          "links": [
+            18
+          ]
+        }
+      ],
+      "widgets_values": [
+        "moss_image_sft_4step_v2.0.safetensors",
+        1,
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "lora_name": "moss_image_sft_4step_v2.0.safetensors",
+        "strength": 1,
+        "is_high_noise": false,
+        "custom_lora_path": ""
+      }
+    }
+  ],
+  "links": [
+    [
+      4,
+      1,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      17,
+      3,
+      0,
+      24,
+      0,
+      "SDCPP_MODEL"
+    ],
+    [
+      18,
+      24,
+      0,
+      1,
+      0,
+      "SDCPP_MODEL"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9284807859431481,
+      "offset": [
+        -1222.9192478957139,
+        -358.0455141749115
+      ]
+    },
+    "frontendVersion": "1.61.21"
+  },
+  "version": 0.4
+}
