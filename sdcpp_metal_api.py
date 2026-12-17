@@ -231,6 +231,7 @@ class SDCPPLibrary:
 
     def _sd_tensor_to_comfy_image(self, tensor_ptr: int) -> torch.Tensor:
         """Convert sd_tensor_t output image into ComfyUI [1, H, W, C] float32 [0..1] torch.Tensor."""
+        t_type = self.lib.sd_tensor_type(tensor_ptr)
         rank = self.lib.sd_tensor_rank(tensor_ptr)
         dims = [self.lib.sd_tensor_dim(tensor_ptr, i) for i in range(rank)]
         byte_size = self.lib.sd_tensor_byte_size(tensor_ptr)
@@ -238,8 +239,15 @@ class SDCPPLibrary:
         if not data_ptr or byte_size == 0:
             raise SDCPPError("Empty output image tensor from libstable-diffusion")
 
-        buf = (ctypes.c_uint8 * byte_size).from_address(data_ptr)
-        arr = np.frombuffer(buf, dtype=np.uint8).copy()
+        if t_type == SD_TENSOR_TYPE_UINT8:
+            buf = (ctypes.c_uint8 * byte_size).from_address(data_ptr)
+            arr = np.frombuffer(buf, dtype=np.uint8).astype(np.float32) / 255.0
+        elif t_type == SD_TENSOR_TYPE_FLOAT32:
+            n_floats = byte_size // 4
+            buf = (ctypes.c_float * n_floats).from_address(data_ptr)
+            arr = np.frombuffer(buf, dtype=np.float32).copy()
+        else:
+            raise SDCPPError(f"Unsupported output tensor type: {t_type}")
 
         # Handle [H, W, C] or [1, H, W, C]
         if len(dims) == 4 and dims[0] == 1:
@@ -258,8 +266,7 @@ class SDCPPLibrary:
         elif arr.shape[2] == 1:
             arr = np.repeat(arr, 3, axis=2)
 
-        tensor = torch.from_numpy(arr.astype(np.float32) / 255.0).unsqueeze(0)
-        return tensor
+        return torch.from_numpy(np.ascontiguousarray(arr)).unsqueeze(0)
 
     def generate_image(
         self,
