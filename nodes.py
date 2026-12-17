@@ -139,6 +139,7 @@ class SDCPPMetalModelLoader:
                 "enable_mmap": ("BOOLEAN", {"default": True}),
                 "max_vram": ("STRING", {"default": "6144", "multiline": False}),
                 "run_once": ("BOOLEAN", {"default": True}),
+                "lora_apply_mode": (["auto", "runtime", "merge"], {"default": "runtime"}),
                 "n_threads": ("INT", {"default": 4, "min": 1, "max": 64}),
                 "lib_path": ("STRING", {"default": DEFAULT_LIB_PATH, "multiline": False}),
             },
@@ -165,6 +166,7 @@ class SDCPPMetalModelLoader:
         enable_mmap: bool = True,
         max_vram: str = "6144",
         run_once: bool = True,
+        lora_apply_mode: str = "runtime",
         n_threads: int = 4,
         lib_path: str = DEFAULT_LIB_PATH,
     ):
@@ -202,6 +204,7 @@ class SDCPPMetalModelLoader:
             enable_mmap,
             max_vram,
             run_once,
+            lora_apply_mode,
             n_threads,
         )
 
@@ -235,6 +238,7 @@ class SDCPPMetalModelLoader:
             "enable_mmap": enable_mmap,
             "max_vram": max_vram,
             "run_once": run_once,
+            "lora_apply_mode": lora_apply_mode,
             "n_threads": int(n_threads),
         }
         if is_standalone_diffusion:
